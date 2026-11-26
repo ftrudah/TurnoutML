@@ -6,9 +6,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 TurnoutML is a club project that uses a neural network to predict event turnout. The stack is PyTorch, pandas, and NumPy.
 
-## Current state
+## Working style
 
-No source code, tests, or linter config yet. Update this file as those are added.
+The user is writing this project themselves to learn, and asks Claude for help when needed. Answer the question that was asked, and prefer explaining over writing a full implementation unless code is requested.
+
+## Layout
+
+- `TurnoutML/main.py`: entry point (just started).
+- `data/events.csv`: 252 rows of mock data. Columns: `event_id, date (YYYY-MM-DD), start_time (HH:MM), has_food (0/1), joint_event (0/1), attendance` (the target). Day of week is derived from `date` and is not stored.
+
+## Mock data answer key
+
+Attendance = 22 + day effect − 0.4·(hour − 18.5)² + 10·food + 14·joint + 5·food·joint + noise (normal, standard deviation 5), with a floor of 3.
+The day effects are Mon 0, Tue +3, Wed +5, Thu +4, Fri −4, Sat −8, Sun −6. Because of the noise, the best possible mean absolute error (MAE) is about 4.
+
+## Roadmap (agreed order: add one factor at a time)
+
+1. Baseline: always predict the mean attendance (MAE ≈ 10). Every model must beat it.
+2. `has_food` only: the model should learn about +10.
+3. Add `joint_event`: about +14, plus the +5 food×joint interaction.
+4. Add day of week, one-hot encoded.
+5. Add start time: a curved effect, where the neural network should beat linear regression.
+
+At each step, check what the model learned against the answer key. If the model can't fit a step, regenerate the data with zero noise to tell a code bug from noise.
 
 ## Environment
 
