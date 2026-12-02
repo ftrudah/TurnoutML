@@ -37,6 +37,18 @@ df["day"] = pd.to_datetime(df["date"]).dt.day_name()
 print(df[["date", "day"]].head(3))
 print(df["day"].value_counts())
 
+day_dummies = pd.get_dummies(df["day"], dtype=int)
+day_dummies = day_dummies.drop(columns="Monday")
+df = pd.concat([df, day_dummies], axis=1)
+
+print(df[["date", "day", "Tuesday", "Wednesday", "Friday"]].head(3))
+
+start = pd.to_datetime(df["start_time"], format="%H:%M")
+df["hour"] = start.dt.hour + start.dt.minute / 60
+
+print(df[["start_time", "hour"]].head(3))
+print(df["hour"].value_counts().sort_index())
+
 train_df, test_df = train_test_split(df, test_size=0.2, random_state=42)
 
 baseline = train_df["attendance"].mean()
@@ -136,4 +148,75 @@ for i in range(4):
     print(combos[i].tolist(), "->", round(combo_preds[i].item(), 1))
 
 print(train_df.groupby(features) ["attendance"].mean().round(1))
+
+#Step 4: + day of week
+
+features = ["has_food", "joint_event",
+             "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+X_train = torch.tensor(train_df[features].values, dtype=torch.float32)
+X_test = torch.tensor(test_df[features].values, dtype=torch.float32)
+print(X_train.shape)
+
+torch.manual_seed(42)
+model_3 = nn.Linear(len(features), 1)
+
+final_loss = train_model(model_3, X_train, y_train, epochs=3000)
+train_mae_3 = evaluate_mae(model_3, X_train, y_train)
+test_mae_3 = evaluate_mae(model_3, X_test, y_test)
+
+print("Final training loss:", round(final_loss, 1))
+print("Train MAE:", round(train_mae_3, 1))
+print("Test MAE:", round(test_mae_3, 1))
+
+for i in range(len(features)):
+    print(features[i], round(model_3.weight[0, i].item(), 1))
+print("Bias (Monday, no food, not joint):", round(model_3.bias.item(), 1))
+
+answer_key = {"Tuesday": 3, "Wednesday": 5, "Thursday": 4,
+              "Friday": -4, "Saturday": -8, "Sunday": -6}
+
+for i in range(2, len(features)):
+    day = features[i]
+    learned = model_3.weight[0, i].item()
+    gap = learned - answer_key[day]
+    print(day, "learned:", round(learned, 1), "key:", answer_key[day], "gap:", 
+          round(gap, 1))
+
+start_hour = train_df["start_time"].str[:2].astype(int)
+print(start_hour.groupby(train_df["day"]).mean().round(1))
+
+# Test MAE: baseline 9.3 | food 8.1 | +joint 8.7 | +day 6.4  (weekend weights confounded with midday start times)
+
+
+
+# Step 5: + start time:
+
+features = ["has_food", "joint_event",
+            "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
+            "hour"]
+
+X_train = torch.tensor(train_df[features].values, dtype=torch.float32)
+X_test = torch.tensor(test_df[features].values, dtype=torch.float32)
+
+torch.manual_seed(42)
+model_4 = nn.Linear(len(features), 1)
+
+final_loss = train_model(model_4, X_train, y_train, epochs=3000)
+train_mae_4 = evaluate_mae(model_4, X_train, y_train)
+test_mae_4 = evaluate_mae(model_4, X_test, y_test)
+
+print("Final training loss:", round(final_loss, 1))
+print("Train MAE:", round(train_mae_4, 1))
+print("Test MAE:", round(test_mae_4, 1))
+
+for i in range(len(features)):
+    print(features[i], round(model_4.weight[0, i].item(), 1))
+print("Bias:", round(model_4.bias.item(), 1))
+
+for i in range(2, 8):
+    day = features[i]
+    learned = model_4.weight[0, i].item()
+    print(day, "learned:", round(learned, 1), "key:", answer_key[day],
+          "gap:", round(learned - answer_key[day], 1))
 

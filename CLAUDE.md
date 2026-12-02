@@ -30,7 +30,9 @@ The day effects are Mon 0, Tue +3, Wed +5, Thu +4, Fri −4, Sat −8, Sun −6.
 
 Evaluation uses a single `train_test_split(test_size=0.2, random_state=42)`. The user decided against cross-validation, so don't re-propose it. In this split, the test set has no events with both food and a joint event, and its joint events have unusually low turnout. So report train MAE next to test MAE, and treat test-MAE differences under about 1 as noise.
 
-Progress so far (test MAE / train MAE): baseline 9.3 / 10.6 · food only 8.1 / 9.8 · food+joint 8.7 / 8.1.
+Results (test MAE / train MAE): baseline 9.3 / 10.6 · food only 8.1 / 9.8 · food+joint 8.7 / 8.1 · +day 6.4 / 5.8 · +start time 4.4 / 4.4. The best possible (answer key) is 3.5 / 3.8.
+
+The roadmap is complete, and the final model is the linear `model_4` (9 inputs). The user chose to keep the project simple: the curved start-time effect (peak at 18:30) is NOT modeled. It is only a note for their presentation, so don't propose hidden layers, regenerating the data, or (hour − 18.5)² features unless asked.
 
 At each step, check what the model learned against the answer key. If the model can't fit a step, regenerate the data with zero noise to tell a code bug from noise.
 
