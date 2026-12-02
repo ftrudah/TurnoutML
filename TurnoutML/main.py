@@ -6,9 +6,37 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 
+def train_model(model, X, y, epochs=1000, lr=0.1):
+    loss_fn = nn.MSELoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+    for epoch in range(epochs):
+        predictions = model(X)
+        loss = loss_fn(predictions, y)
+
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+        if epoch % 200 == 0:
+            print(f"Epoch {epoch}: loss = {loss.item():.1f}")
+
+    return loss.item()
+
+def evaluate_mae(model, X, y):
+    with torch.no_grad():
+        predictions = model(X)
+    return (predictions - y).abs().mean().item()
+
+
 #Data
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "events.csv"
 df = pd.read_csv(DATA_PATH)
+df["day"] = pd.to_datetime(df["date"]).dt.day_name()
+
+print(df[["date", "day"]].head(3))
+print(df["day"].value_counts())
+
 train_df, test_df = train_test_split(df, test_size=0.2, random_state=42)
 
 baseline = train_df["attendance"].mean()
@@ -38,7 +66,7 @@ optimizer = torch.optim.Adam(model.parameters(), lr=0.1)
 
 
 for epoch in range(1000):
-    predictions = (X_train)
+    predictions = model(X_train)
     loss = loss_fn(predictions, y_train)
 
     optimizer.zero_grad()
@@ -48,5 +76,64 @@ for epoch in range(1000):
     if epoch % 100 == 0:
         print(f"Epoch {epoch}: loss = {loss.item():.1f}")
 
-print("Learned weight (food effect):", round(model.weight.item(), 1))
-print("Learned bias (no-food attendance):", round(model.bias.item(), 1))
+#print("Learned weight (food effect):", round(model.weight.item(), 1))
+#print("Learned bias (no-food attendance):", round(model.bias.item(), 1))
+
+with torch.no_grad():
+    test_predictions = model(X_test)
+
+test_mae = (test_predictions - y_test).abs().mean().item()
+
+print("Baseline MAE:", round(mae, 1))
+print("Food-only MAE:", round(test_mae, 1))
+print("Improvement:", round(mae-test_mae, 1), "people")
+
+with torch.no_grad():
+    no_food = model(torch.tensor([[0.0]])).item()
+    with_food = model(torch.tensor([[1.0]])).item()
+
+print("Predicted without food:", round(no_food, 1))
+print("Predicted with food:", round(with_food, 1))
+print("Food effect:", round(with_food - no_food, 1))
+#Results so far (test MAE): baseline 9.3 | food only 8.1
+
+features = ["has_food", "joint_event"]
+
+X_train = torch.tensor(train_df[features].values, dtype=torch.float32)
+X_test = torch.tensor(test_df[features].values, dtype=torch.float32)
+
+print(X_train.shape, X_test.shape)
+print(X_train[:5])
+
+torch.manual_seed(42)
+model_2 = nn.Linear(2, 1)
+
+final_loss = train_model(model_2, X_train, y_train)
+train_mae_2 = evaluate_mae(model_2, X_train, y_train)
+test_mae_2 = evaluate_mae(model_2, X_test, y_test)
+
+print("Final training loss:", round(final_loss, 1))
+print("Train MAE:", round(train_mae_2, 1))
+print("Test MAE:", round(test_mae_2, 1))
+
+print("Food weight:", round(model_2.weight[0, 0].item(), 1))
+print("Joint weight:", round(model_2.weight[0, 1].item(), 1))
+print("Bias (no food, not joint):", round(model_2.bias.item(), 1))
+
+# Results (test MAE): baseline 9.3 | food 8.1 | food+joint 8.7 (unlucky test split, see train MAE)
+
+combos = torch.tensor([[0.0, 0.0],
+                       [1.0, 0.0],
+                       [0.0, 1.0],
+                       [1.0, 1.0]])
+
+with torch.no_grad():
+    for i in range(4):
+        combo_preds = model_2(combos)
+
+print("[food, joint] -> model prediction")
+for i in range(4):
+    print(combos[i].tolist(), "->", round(combo_preds[i].item(), 1))
+
+print(train_df.groupby(features) ["attendance"].mean().round(1))
+
