@@ -220,3 +220,56 @@ for i in range(2, 8):
     print(day, "learned:", round(learned, 1), "key:", answer_key[day],
           "gap:", round(learned - answer_key[day], 1))
 
+CHART_DIR = DATA_PATH.parent.parent / "charts"
+CHART_DIR.mkdir(exist_ok=True)
+
+steps = ["Baseline", "Food", "+ Joint", "+ Day", "+ Time"]
+test_maes = [mae, test_mae, test_mae_2, test_mae_3, test_mae_4]
+
+plt.figure(figsize=(8, 5))
+bars = plt.bar(steps, test_maes, color="#2a78d6", width=0.6)
+plt.bar_label(bars, fmt="%.1f", padding=3)
+plt.ylabel("Average error (people)")
+plt.title("Prediction error on test events at each step")
+plt.gca().spines[["top", "right"]].set_visible(False)
+plt.savefig(CHART_DIR / "mae_by_step.png", dpi=200, bbox_inches="tight")
+plt.show()
+
+# Graph 2: predicted vs actual attendance (final model, test events)
+with torch.no_grad():
+    final_predictions = model_4(X_test)
+
+actual = y_test.squeeze().tolist()
+predicted = final_predictions.squeeze().tolist()
+limits = [min(actual + predicted) - 2, max(actual + predicted) + 2]
+
+plt.figure(figsize=(6, 6))
+plt.plot(limits, limits, color="#8a8984", linestyle="--", linewidth=1, label="Perfect prediction")
+plt.scatter(actual, predicted, color="#2a78d6", edgecolors="white", s=60, label="Test event")
+plt.xlim(limits)
+plt.ylim(limits)
+plt.xlabel("Actual attendance")
+plt.ylabel("Predicted attendance")
+plt.title("Predicted vs actual attendance (final model)")
+plt.legend(frameon=False)
+plt.gca().spines[["top", "right"]].set_visible(False)
+plt.savefig(CHART_DIR / "predicted_vs_actual.png", dpi=200, bbox_inches="tight")
+plt.show()
+
+# Graph 3: day effects before and after adding start time
+day_names = list(answer_key.keys())
+day_effects = pd.DataFrame({
+    "Answer key": list(answer_key.values()),
+    "Model without start time": model_3.weight[0, 2:8].tolist(),
+    "Model with start time": model_4.weight[0, 2:8].tolist(),
+}, index=day_names)
+
+day_effects.plot.bar(figsize=(9, 5), width=0.75, rot=0, edgecolor="white",
+                     color=["#8a8984", "#eb6834", "#2a78d6"])
+plt.axhline(0, color="black", linewidth=0.8)
+plt.ylabel("Effect compared with Monday (people)")
+plt.title("Adding start time fixed the weekend effects")
+plt.legend(frameon=False)
+plt.gca().spines[["top", "right"]].set_visible(False)
+plt.savefig(CHART_DIR / "day_effects.png", dpi=200, bbox_inches="tight")
+plt.show()
